@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>عدّاد الالتزام</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;padding:20px 16px 40px;max-width:480px;margin-inline:auto}
+h1{font-size:20px;text-align:center;margin:0 0 4px;line-height:1.5}
+.date{text-align:center;color:#9a9a9a;font-size:14px;margin-bottom:10px}
+.count{text-align:center;font-size:64px;font-weight:800;color:#e8b82a;direction:ltr;line-height:1.1}
+.motiv{text-align:center;color:#c9a227;font-size:14px;margin:8px 0 0;min-height:20px;line-height:1.6}
+.bar{height:10px;background:#222;border-radius:6px;margin:14px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:#e8b82a;width:0;transition:width .3s}
+.stats{display:flex;gap:8px;margin-bottom:18px}
+.stats div{flex:1;background:#161616;border-radius:12px;padding:10px 4px;text-align:center;font-size:12px;color:#9a9a9a}
+.stats b{display:block;font-size:20px;color:#fff;direction:ltr;margin-top:2px}
+.stats .bad b{color:#e06b6b}
+#log{width:100%;padding:26px;font-size:26px;font-weight:700;border:0;border-radius:20px;background:#e8b82a;color:#000;font-family:inherit}
+#log:active{transform:scale(.98)}
+#log:disabled{background:#2a2a2a;color:#8a8a8a}
+.row{display:flex;gap:10px;margin-top:12px}
+.row button,.row label{flex:1}
+.sec{background:#161616;color:#fff;border:0;border-radius:12px;padding:12px;font-size:15px;font-family:inherit}
+.target{display:flex;align-items:center;gap:8px;background:#161616;border-radius:12px;padding:6px 12px;font-size:15px}
+.target input{width:80px;background:#000;color:#fff;border:1px solid #333;border-radius:8px;padding:8px;font-size:16px;text-align:center;direction:ltr;font-family:inherit}
+.target input[type=date]{width:130px;font-size:14px}
+.note{display:block;margin-top:14px;font-size:13px;color:#9a9a9a}
+.note textarea{display:block;width:100%;margin-top:6px;background:#161616;color:#fff;border:1px solid #2a2a2a;border-radius:12px;padding:10px 12px;font-size:15px;font-family:inherit;resize:vertical}
+h2{font-size:15px;color:#9a9a9a;margin:22px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #1d1d1d;font-size:16px;direction:ltr;cursor:pointer}
+li .n{width:64px;color:#e8b82a;font-weight:700;flex:none}
+li .d{width:78px;color:#ddd;flex:none}
+li .st{margin-inline-start:auto;color:#7fd18a;font-size:14px;text-align:end;direction:rtl}
+li .st em{color:#8a8a8a;font-style:normal;font-size:12px;display:block;direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+li.miss .n,li.miss .d{color:#6f6f6f}
+li.miss .st{color:#e06b6b}
+li.today{background:#121212;border-radius:10px}
+.legend{color:#6f6f6f;font-size:12px;line-height:1.9;margin:-6px 0 16px;text-align:center}
+.msg{text-align:center;color:#e8b82a;min-height:22px;margin-top:10px;font-size:15px}
+.empty{color:#666;text-align:center;padding:14px}
+</style>
+</head>
+<body>
+<h1>عدّاد الالتزام</h1>
+<div class="date" id="today"></div>
+<div class="count" id="count">0/365</div>
+<div class="motiv" id="motiv"></div>
+<div class="bar"><i id="fill"></i></div>
+<div class="stats">
+<div>سلسلة الأيام<b id="streak">0</b></div>
+<div>المسجّل<b id="logged">0</b></div>
+<div class="bad">فاتك<b id="missed">0</b></div>
+<div>النسبة<b id="pct">0%</b></div>
+</div>
+<div class="legend">العدّاد = رقم اليوم من البداية · سلسلة الأيام بتقطع لو غبت · دوس على أي يوم غايب عشان تسجله</div>
+<button id="log" type="button">سجّل النهاردة</button>
+<div class="msg" id="msg"></div>
+<label class="note">ملاحظة النهاردة
+<textarea id="noteToday" rows="2" placeholder="اكتب حاجة صغيرة عن النهاردة (اختياري)"></textarea>
+</label>
+<div class="row">
+<label class="target">الهدف <input id="target" type="number" inputmode="numeric" min="1" max="100000"> يوم</label>
+</div>
+<div class="row">
+<label class="target">البداية <input id="start" type="date"></label>
+</div>
+<h2>السجل</h2>
+<ul id="list"></ul>
+<div class="row">
+<button class="sec" id="undo" type="button">تراجع عن آخر تسجيل</button>
+</div>
+<div class="row">
+<button class="sec" id="exp" type="button">نسخة احتياطية</button>
+<button class="sec" id="imp" type="button">استيراد نسخة</button>
+<input id="file" type="file" accept="application/json,.json" hidden>
+</div>
+<script>
+(function(){
+var KEY='daily-tracker.v1';
+var START_DEFAULT='2026-12-01';
+var SEED=['2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
+var MOTIV=['اقلع واضبط جسمك لنفسك','تبقى مسؤول وقد المسؤولية','خليك راجل ومتكسفش','عشان نفسك، مش عشان حد','الالتزام يوم ورا يوم'];
+var S={start:START_DEFAULT,target:365,days:[],notes:{},seeded:false};
+var mem=false;
+try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);if(p&&Array.isArray(p.days)){S.days=p.days.slice();S.target=p.target>0?p.target:365;S.notes=(p.notes&&typeof p.notes==='object')?p.notes:{};S.start=p.start||START_DEFAULT;S.seeded=!!p.seeded}}}catch(e){mem=true}
+if(!S.seeded){S.days=S.days.concat(SEED);S.seeded=true;save()}
+function save(){S.days=uniq(S.days);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){mem=true;msg('التخزين مش شغال، البيانات مش هتتحفظ')}}
+function pad(n){return n<10?'0'+n:''+n}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parseIso(s){var a=s.split('-');return new Date(+a[0],+a[1]-1,+a[2])}
+function fmt(s){var a=s.split('-');return +a[2]+'/'+ +a[1]+'/'+a[0]}
+function uniq(a){var o={},r=[];a.forEach(function(x){if(x&&!o[x]){o[x]=1;r.push(x)}});return r}
+function $(i){return document.getElementById(i)}
+function msg(t){$('msg').textContent=t}
+function dayNum(s){var d=parseIso(s);var st=parseIso(S.start);return Math.round((d-st)/86400000)+1}
+function active(){return uniq(S.days).filter(function(d){var k=dayNum(d);return k>=1&&k<=S.target}).sort()}
+function streak(){
+var set={};active().forEach(function(d){set[d]=1});
+var d=new Date();if(!set[iso(d)])d.setDate(d.getDate()-1);
+var n=0;while(set[iso(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function render(){
+var td=iso(new Date()),t=S.target,k=dayNum(td),a=active();
+var logged=a.length,missed=0;
+if(k>0){missed=Math.max(0,Math.min(k,t)-logged)}
+$('today').textContent='النهاردة '+fmt(td)+(k>0?' · اليوم '+Math.min(k,t)+' من '+t:'');
+$('count').textContent=Math.max(0,k)+'/'+t;
+$('motiv').textContent=MOTIV[(Math.max(1,k)-1)%MOTIV.length];
+$('fill').style.width=Math.min(100,logged/t*100)+'%';
+$('streak').textContent=streak();
+$('logged').textContent=logged;
+$('missed').textContent=missed;
+$('pct').textContent=Math.min(100,Math.round(logged/t*100))+'%';
+$('target').value=t;
+$('start').value=S.start;
+var done=a.indexOf(td)>-1;
+$('log').disabled=done;
+$('log').textContent=done?'اتسجّل النهاردة ✓':'سجّل النهاردة';
+$('undo').disabled=!a.length;
+$('noteToday').value=S.notes[td]||'';
+var L=$('list');L.innerHTML='';
+if(k<1){L.innerHTML='<div class="empty">البداية لسه مجتش</div>';return}
+var rows=[];
+for(var j=Math.min(k,t);j>=1&&rows.length<120;j--){
+var dt=new Date(parseIso(S.start));dt.setDate(dt.getDate()+j-1);
+rows.push({n:j,ds:iso(dt)});
+}
+if(!rows.length){L.innerHTML='<div class="empty">لسه مفيش تسجيلات</div>';return}
+rows.forEach(function(x){
+var has=a.indexOf(x.ds)>-1,note=S.notes[x.ds]||'';
+var li=document.createElement('li');
+if(!has)li.className='miss';
+if(x.ds===td)li.className+=' today';
+li.innerHTML='<span class="n">'+x.n+'/'+t+'</span><span class="d">'+fmt(x.ds)+'</span><span class="st">'+(has?'✓'+(note?'<em>'+esc(note)+'</em>':''):'غايب<em>اضغط للتسجيل</em>')+'</span>';
+li.onclick=function(){
+if(!has){S.days.push(x.ds);save();msg('اتسجل يوم '+fmt(x.ds));render();return}
+var v=prompt('ملاحظة على يوم '+fmt(x.ds),note);
+if(v===null)return;
+if(v.trim()){S.notes[x.ds]=v.trim()}else{delete S.notes[x.ds]}
+save();msg('اتحفظت الملاحظة');render()};
+L.appendChild(li)})}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+$('log').onclick=function(){
+var td=iso(new Date());
+if(dayNum(td)<1){msg('البداية لسه مجتش');return}
+if(S.days.indexOf(td)>-1){msg('انت سجلت النهاردة خلاص');return}
+S.days.push(td);save();msg('تمام، كمّل 💪');render()};
+$('undo').onclick=function(){
+var a=active();if(!a.length)return;
+var b=$('undo');
+if(!b.dataset.arm){b.dataset.arm=1;b.textContent='اضغط تاني للتأكيد';setTimeout(function(){delete b.dataset.arm;b.textContent='تراجع عن آخر تسجيل'},3000);return}
+delete b.dataset.arm;b.textContent='تراجع عن آخر تسجيل';
+var last=a[a.length-1];S.days=S.days.filter(function(d){return d!==last});save();msg('اتمسح تسجيل '+fmt(last));render()};
+$('noteToday').oninput=function(){
+var td=iso(new Date()),v=$('noteToday').value;
+if(v.trim()){S.notes[td]=v.trim()}else{delete S.notes[td]}
+save()};
+$('target').onchange=function(){
+var v=parseInt($('target').value,10);
+if(!(v>0)){$('target').value=S.target;return}
+S.target=v;save();render()};
+$('start').onchange=function(){
+var v=$('start').value;
+if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){$('start').value=S.start;return}
+S.start=v;save();msg('البداية بقت '+fmt(v));render()};
+$('exp').onclick=function(){
+var data=JSON.stringify({start:S.start,target:S.target,days:uniq(S.days).sort(),notes:S.notes},null,1);
+var b=new Blob([data],{type:'application/json'});
+var a=document.createElement('a');
+a.href=URL.createObjectURL(b);a.download='daily-tracker-'+iso(new Date())+'.json';
+document.body.appendChild(a);a.click();a.remove();
+msg('اتنزلت النسخة الاحتياطية')};
+$('imp').onclick=function(){$('file').click()};
+$('file').onchange=function(){
+var f=$('file').files&&$('file').files[0];if(!f)return;
+var rd=new FileReader();
+rd.onload=function(){
+try{
+var p=JSON.parse(rd.result);
+if(!p||!Array.isArray(p.days))throw 0;
+if(!confirm('هيتم استبدال البيانات الحالية بالنسخة المستوردة. تمام؟'))return;
+S.days=p.days.slice();
+S.target=p.target>0?p.target:365;
+S.notes=(p.notes&&typeof p.notes==='object')?p.notes:{};
+S.start=p.start||S.start;S.seeded=true;
+save();msg('اتستوردت البيانات');render()}
+catch(e){msg('الملف مش صالح')}};
+rd.readAsText(f)};
+render();
+})();
+</script>
+</body>
+</html>
